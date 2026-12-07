@@ -28,8 +28,8 @@ import org.slf4j.LoggerFactory;
  * client_id, client_address, principal, request, request_version.
  */
 public class OAuthBearerClaimsAuthorizer extends StandardAuthorizer {
-	// The logger StandardAuthorizer audits to, so these decisions show up next to the ACL ones.
-	private static final Logger audit = LoggerFactory.getLogger("kafka.authorizer.logger");
+	// Decisions: denied at INFO, allowed at DEBUG. The plugin's own logger, so its level is set apart from the ACL audit log.
+	private static final Logger audit = LoggerFactory.getLogger(OAuthBearerClaimsAuthorizer.class);
 
 	/** What decides for an OAUTHBEARER token without a kafka-policy claim. */
 	public enum Missing { ACL, ALLOW, DENY }

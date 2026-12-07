@@ -97,6 +97,9 @@ Optional defaults (values are case-insensitive; an unknown value stops the broke
 
 An invalid policy denies everything regardless of these.
 
+Logging, all under `io.github.maxfortun.kafka.auth.oauthbearer`: denied actions at INFO; allowed actions, each new token's compiled policy, and failing allow rules at DEBUG; invalid policies and failing deny rules at WARN.
+At DEBUG, every allowed request is logged.
+
 Copy `lib/build/libs/kafka-auth-oauthbearer-<version>.jar` and `lib/dependencies/*` (`./gradlew jar copyDependencies`) to the broker's `libs/`.
 Kafka, Jackson and slf4j come from the broker; `cel-standalone` relocates its own dependencies, so it cannot clash with the broker's protobuf.
 
@@ -115,5 +118,5 @@ Kafka, Jackson and slf4j come from the broker; `cel-standalone` relocates its ow
 - KRaft only (extends `StandardAuthorizer`).
 - Kerberos (GSSAPI) principals are not supported by the principal builder.
 - Rules run in the broker: a pathological regex costs CPU, though each distinct request is evaluated once per token.
-- Decisions are logged to `kafka.authorizer.logger` (denied at INFO, allowed at DEBUG) but are not counted in Kafka 4.x's authorizer metrics.
+- Decisions are not counted in Kafka 4.x's authorizer metrics.
 - Requests the broker forwards to the controller carry only the principal's name, so the controller decides them by ACLs.
