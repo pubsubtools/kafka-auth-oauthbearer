@@ -1,6 +1,6 @@
-package io.github.maxfortun.kafka.auth.oauthbearer;
+package io.github.pubsubtools.kafka.auth.oauthbearer;
 
-import static io.github.maxfortun.kafka.auth.oauthbearer.Tokens.jwt;
+import static io.github.pubsubtools.kafka.auth.oauthbearer.Tokens.jwt;
 import static org.apache.kafka.common.acl.AclOperation.DESCRIBE;
 import static org.apache.kafka.common.acl.AclOperation.IDEMPOTENT_WRITE;
 import static org.apache.kafka.common.acl.AclOperation.READ;

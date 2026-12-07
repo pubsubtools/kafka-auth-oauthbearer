@@ -1,4 +1,4 @@
-package io.github.maxfortun.kafka.auth.oauthbearer;
+package io.github.pubsubtools.kafka.auth.oauthbearer;
 
 import java.io.File;
 import java.time.Duration;
@@ -43,8 +43,8 @@ public class ClaimsKafkaContainer extends GenericContainer<ClaimsKafkaContainer>
 		withEnv("KAFKA_SASL_ENABLED_MECHANISMS", "OAUTHBEARER");
 		withEnv("KAFKA_LISTENER_NAME_SASL_OAUTHBEARER_SASL_JAAS_CONFIG", "org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginModule required;");
 		withEnv("KAFKA_CONNECTIONS_MAX_REAUTH_MS", Long.toString(REAUTH_MS));
-		withEnv("KAFKA_PRINCIPAL_BUILDER_CLASS", "io.github.maxfortun.kafka.auth.oauthbearer.OAuthBearerClaimsPrincipalBuilder");
-		withEnv("KAFKA_AUTHORIZER_CLASS_NAME", "io.github.maxfortun.kafka.auth.oauthbearer.OAuthBearerClaimsAuthorizer");
+		withEnv("KAFKA_PRINCIPAL_BUILDER_CLASS", "io.github.pubsubtools.kafka.auth.oauthbearer.OAuthBearerClaimsPrincipalBuilder");
+		withEnv("KAFKA_AUTHORIZER_CLASS_NAME", "io.github.pubsubtools.kafka.auth.oauthbearer.OAuthBearerClaimsAuthorizer");
 		withEnv("KAFKA_SUPER_USERS", "User:ANONYMOUS");
 		waitingFor(Wait.forLogMessage(".*Kafka Server started.*", 1).withStartupTimeout(Duration.ofMinutes(2)));
 	}

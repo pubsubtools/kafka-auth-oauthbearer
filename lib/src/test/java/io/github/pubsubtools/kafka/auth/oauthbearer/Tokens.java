@@ -1,4 +1,4 @@
-package io.github.maxfortun.kafka.auth.oauthbearer;
+package io.github.pubsubtools.kafka.auth.oauthbearer;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;

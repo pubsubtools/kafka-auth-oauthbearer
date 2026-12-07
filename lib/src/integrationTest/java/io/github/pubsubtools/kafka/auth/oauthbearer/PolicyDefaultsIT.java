@@ -1,10 +1,10 @@
-package io.github.maxfortun.kafka.auth.oauthbearer;
+package io.github.pubsubtools.kafka.auth.oauthbearer;
 
-import static io.github.maxfortun.kafka.auth.oauthbearer.ClaimsAuthorizationIT.policy;
-import static io.github.maxfortun.kafka.auth.oauthbearer.ClaimsAuthorizationIT.producer;
-import static io.github.maxfortun.kafka.auth.oauthbearer.ClaimsAuthorizationIT.rule;
-import static io.github.maxfortun.kafka.auth.oauthbearer.ClaimsAuthorizationIT.send;
-import static io.github.maxfortun.kafka.auth.oauthbearer.ClaimsAuthorizationIT.sendFailure;
+import static io.github.pubsubtools.kafka.auth.oauthbearer.ClaimsAuthorizationIT.policy;
+import static io.github.pubsubtools.kafka.auth.oauthbearer.ClaimsAuthorizationIT.producer;
+import static io.github.pubsubtools.kafka.auth.oauthbearer.ClaimsAuthorizationIT.rule;
+import static io.github.pubsubtools.kafka.auth.oauthbearer.ClaimsAuthorizationIT.send;
+import static io.github.pubsubtools.kafka.auth.oauthbearer.ClaimsAuthorizationIT.sendFailure;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;

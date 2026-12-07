@@ -1,4 +1,4 @@
-package io.github.maxfortun.kafka.auth.oauthbearer;
+package io.github.pubsubtools.kafka.auth.oauthbearer;
 
 /** Compiles a policy rule's expression once per token; the result is evaluated per authorization. */
 interface RuleEngine {

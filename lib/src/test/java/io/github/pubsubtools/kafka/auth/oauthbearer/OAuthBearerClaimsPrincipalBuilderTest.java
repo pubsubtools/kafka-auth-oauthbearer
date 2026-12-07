@@ -1,6 +1,6 @@
-package io.github.maxfortun.kafka.auth.oauthbearer;
+package io.github.pubsubtools.kafka.auth.oauthbearer;
 
-import static io.github.maxfortun.kafka.auth.oauthbearer.Tokens.token;
+import static io.github.pubsubtools.kafka.auth.oauthbearer.Tokens.token;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;

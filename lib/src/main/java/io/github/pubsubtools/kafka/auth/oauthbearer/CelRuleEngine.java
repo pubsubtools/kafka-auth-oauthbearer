@@ -1,4 +1,4 @@
-package io.github.maxfortun.kafka.auth.oauthbearer;
+package io.github.pubsubtools.kafka.auth.oauthbearer;
 
 import org.projectnessie.cel.checker.Decls;
 import org.projectnessie.cel.tools.Script;

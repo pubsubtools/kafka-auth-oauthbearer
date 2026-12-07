@@ -79,8 +79,8 @@ Without it (the default 0), a connection keeps its first token's policy for as l
 ## Broker configuration
 
 ```properties
-principal.builder.class=io.github.maxfortun.kafka.auth.oauthbearer.OAuthBearerClaimsPrincipalBuilder
-authorizer.class.name=io.github.maxfortun.kafka.auth.oauthbearer.OAuthBearerClaimsAuthorizer
+principal.builder.class=io.github.pubsubtools.kafka.auth.oauthbearer.OAuthBearerClaimsPrincipalBuilder
+authorizer.class.name=io.github.pubsubtools.kafka.auth.oauthbearer.OAuthBearerClaimsAuthorizer
 connections.max.reauth.ms=300000
 # Brokers and controllers must be super users. Without a policy, ACLs decide:
 super.users=User:ANONYMOUS
@@ -97,7 +97,7 @@ Optional defaults (values are case-insensitive; an unknown value stops the broke
 
 An invalid policy denies everything regardless of these.
 
-Logging, all under `io.github.maxfortun.kafka.auth.oauthbearer`: denied actions at INFO; allowed actions, each new token's compiled policy, and failing allow rules at DEBUG; invalid policies and failing deny rules at WARN.
+Logging, all under `io.github.pubsubtools.kafka.auth.oauthbearer`: denied actions at INFO; allowed actions, each new token's compiled policy, and failing allow rules at DEBUG; invalid policies and failing deny rules at WARN.
 At DEBUG, every allowed request is logged.
 
 Copy `lib/build/libs/kafka-auth-oauthbearer-<version>.jar` and `lib/dependencies/*` (`./gradlew jar copyDependencies`) to the broker's `libs/`.
