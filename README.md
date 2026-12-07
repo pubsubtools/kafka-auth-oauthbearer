@@ -97,8 +97,15 @@ Optional defaults (values are case-insensitive; an unknown value stops the broke
 
 An invalid policy denies everything regardless of these.
 
-Logging, all under `io.github.pubsubtools.kafka.auth.oauthbearer`: denied actions at INFO; allowed actions, each new token's compiled policy, and failing allow rules at DEBUG; invalid policies and failing deny rules at WARN.
-At DEBUG, every allowed request is logged.
+Logging, all under `io.github.pubsubtools.kafka.auth.oauthbearer`:
+- INFO:
+  - Denied actions.
+  - Each new token: its principal, expiry and policy, showing rule IDs only, never claims.
+  - Each sweep of expired tokens from the cache.
+- DEBUG: allowed actions of tokens that have a policy, and failing allow rules. Allowed actions of tokens without a policy aren't logged.
+- WARN: invalid policies and failing deny rules.
+
+The token cache is keyed by token and has no size limit. Entries are removed when their token expires, swept at most once a minute. Each token's decisions are memoized per distinct request, up to 4096; beyond that they're evaluated without being memoized.
 
 Copy `lib/build/libs/kafka-auth-oauthbearer-<version>.jar` and `lib/dependencies/*` (`./gradlew jar copyDependencies`) to the broker's `libs/`.
 Kafka, Jackson and slf4j come from the broker; `cel-standalone` relocates its own dependencies, so it cannot clash with the broker's protobuf.

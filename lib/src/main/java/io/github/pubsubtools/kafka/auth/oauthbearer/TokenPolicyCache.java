@@ -1,5 +1,6 @@
 package io.github.pubsubtools.kafka.auth.oauthbearer;
 
+import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.LongSupplier;
@@ -33,11 +34,16 @@ final class TokenPolicyCache {
 		long now = clock.getAsLong();
 		if (now >= nextPurgeMs) {
 			nextPurgeMs = now + PURGE_INTERVAL_MS;
+			int before = byToken.size();
 			byToken.values().removeIf(p -> p.expiresAtMs() <= now);
+			int purged = before - byToken.size();
+			if (purged > 0) {
+				log.info("Purged {} expired tokens, {} cached", purged, byToken.size());
+			}
 		}
 		return byToken.computeIfAbsent(token.value(), jwt -> {
 			TokenPolicy policy = TokenPolicy.parse(jwt, token.lifetimeMs(), defaults);
-			log.debug("New token for {}: {}", token.principalName(), policy);
+			log.info("New token for {}, expires {}: {}", token.principalName(), Instant.ofEpochMilli(token.lifetimeMs()), policy);
 			return policy;
 		});
 	}

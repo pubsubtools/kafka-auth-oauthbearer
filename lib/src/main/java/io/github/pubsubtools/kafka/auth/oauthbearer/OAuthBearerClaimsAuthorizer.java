@@ -52,8 +52,10 @@ public class OAuthBearerClaimsAuthorizer extends StandardAuthorizer {
 			if (null == result) {
 				return super.authorize(context, actions);
 			}
+			// Allowed requests of tokens without a policy aren't logged: that is every request of every such client. The
+			// cache logs each new token instead.
 			for (Action action : actions) {
-				if (AuthorizationResult.ALLOWED == result ? action.logIfAllowed() : action.logIfDenied()) {
+				if (AuthorizationResult.DENIED == result && action.logIfDenied()) {
 					log(context, action.operation(), action.resourcePattern().toString(), missingDecision(), true);
 				}
 			}
