@@ -254,33 +254,4 @@ class TokenPolicyTest {
 		}
 		assertFalse(policy.newSource("10.2.0.1"), "bounded");
 	}
-
-	/** The README's client_id and topic name prefix example, in both engines. */
-	static final String PREFIX_CEL = "[{\"id\":\"client-id-prefix\",\"effect\":\"deny\",\"engine\":\"cel\",\"rule\":\"!kafka.client_id.startsWith(token['kafka-prefix'] + '-')\"},"
-		+ "{\"id\":\"topic-prefix\",\"effect\":\"deny\",\"engine\":\"cel\",\"rule\":\"kafka.resource_type == 'TOPIC' && !kafka.by_resource_type && !kafka.topic_name.startsWith(token['kafka-prefix'] + '.')\"},"
-		+ "{\"id\":\"everything-else\",\"rule\":\"`true`\"}]";
-	static final String PREFIX_JMESPATH = "[{\"id\":\"client-id-prefix\",\"effect\":\"deny\",\"rule\":\"!starts_with(kafka.client_id, join('', [token.\\\"kafka-prefix\\\", '-']))\"},"
-		+ "{\"id\":\"topic-prefix\",\"effect\":\"deny\",\"rule\":\"kafka.resource_type == 'TOPIC' && !kafka.by_resource_type && !starts_with(kafka.topic_name, join('', [token.\\\"kafka-prefix\\\", '.']))\"},"
-		+ "{\"id\":\"everything-else\",\"rule\":\"`true`\"}]";
-
-	static Map<String, Object> request(String clientId, String resourceType, String name, boolean byResourceType) {
-		Map<String, Object> kafka = facts("WRITE", resourceType, name);
-		kafka.put("client_id", clientId);
-		kafka.put("by_resource_type", byResourceType);
-		return kafka;
-	}
-
-	@Test
-	void clientIdAndTopicPrefixes() {
-		for (String rules : new String[] { PREFIX_CEL, PREFIX_JMESPATH }) {
-			TokenPolicy policy = policy(rules, ",\"kafka-prefix\":\"orders\"");
-			assertTrue(allowed(policy, request("orders-producer-1", "TOPIC", "orders.events", false)), rules);
-			assertTrue(allowed(policy, request("orders-producer-1", "TOPIC", null, true)), "idempotent producer check: " + rules);
-			assertTrue(allowed(policy, request("orders-producer-1", "GROUP", "any-group", false)), rules);
-			assertEquals("topic-prefix", policy.decide(request("orders-producer-1", "TOPIC", "payments.events", false)).ruleId(), rules);
-			assertEquals("client-id-prefix", policy.decide(request("payments-app", "TOPIC", "orders.events", false)).ruleId(), rules);
-			assertFalse(allowed(policy, request("ordersx-app", "TOPIC", "orders.events", false)), rules);
-			assertFalse(allowed(policy, request(null, "TOPIC", "orders.events", false)), "no client.id: " + rules);
-		}
-	}
 }

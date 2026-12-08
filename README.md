@@ -65,10 +65,91 @@ Tokens without a `kafka-policy` claim are decided as `oauthbearer.policy.missing
 
 Both engines' regex functions find the pattern anywhere in the string; anchor it with `^...$` for a full match.
 
-### Example: client_id and topic name prefixes
+## Examples
 
-The client's `client.id` must start with `<prefix>-`, and the topics it uses must start with `<prefix>.`, where the prefix comes from the token's `kafka-prefix` claim. Everything else (groups, transactional IDs, metadata) is allowed:
+Each example is a complete token payload, written once with each engine. `ReadmeExamplesTest` reads them from this file and checks each one in both engines.
 
+Kafka checks more than topics. A producer also needs `DESCRIBE` on its topics for metadata. A consumer needs `READ` on its group, and `DESCRIBE` on it to fetch offsets. A transactional producer needs its transactional ID. The idempotent producer's "may it WRITE any topic?" check passes on its own when the policy has allow rules (see [What the rules see](#what-the-rules-see)).
+
+Deny rules that read `topic_name` start with `kafka.resource_type == 'TOPIC' && !kafka.by_resource_type`. Otherwise `topic_name` is `null`, the rule fails to evaluate, and a deny rule that fails denies.
+
+### 1. Producer to listed topics
+
+<!-- example: producer jmespath -->
+```json
+{
+  "sub": "orders-service",
+  "kafka-policy": [
+    { "id": "write-topics",
+      "rule": "kafka.resource_type == 'TOPIC' && contains(['WRITE', 'DESCRIBE'], kafka.operation) && contains(['orders', 'payments'], kafka.topic_name)" }
+  ]
+}
+```
+
+<!-- example: producer cel -->
+```json
+{
+  "sub": "orders-service",
+  "kafka-policy": [
+    { "id": "write-topics", "engine": "cel",
+      "rule": "kafka.resource_type == 'TOPIC' && kafka.operation in ['WRITE', 'DESCRIBE'] && kafka.topic_name in ['orders', 'payments']" }
+  ]
+}
+```
+
+- **Allowed:** writing to and describing `orders` and `payments`.
+- **Denied:** any other topic (`audit`), and reading from `orders`. Nothing matches, so the default denies it.
+
+### 2. Consumer of listed topics, with its own group
+
+<!-- example: consumer jmespath -->
+```json
+{
+  "sub": "orders-service",
+  "kafka-policy": [
+    { "id": "read-topics",
+      "rule": "kafka.resource_type == 'TOPIC' && contains(['READ', 'DESCRIBE'], kafka.operation) && contains(['orders', 'payments'], kafka.topic_name)" },
+    { "id": "own-group",
+      "rule": "kafka.resource_type == 'GROUP' && kafka.resource_name == 'orders-consumer' && contains(['READ', 'DESCRIBE'], kafka.operation)" }
+  ]
+}
+```
+
+<!-- example: consumer cel -->
+```json
+{
+  "sub": "orders-service",
+  "kafka-policy": [
+    { "id": "read-topics", "engine": "cel",
+      "rule": "kafka.resource_type == 'TOPIC' && kafka.operation in ['READ', 'DESCRIBE'] && kafka.topic_name in ['orders', 'payments']" },
+    { "id": "own-group", "engine": "cel",
+      "rule": "kafka.resource_type == 'GROUP' && kafka.resource_name == 'orders-consumer' && kafka.operation in ['READ', 'DESCRIBE']" }
+  ]
+}
+```
+
+- **Allowed:** reading `orders` and `payments` in the group `orders-consumer`.
+- **Denied:** other groups, and writing to the topics.
+
+### 3. client_id and topic name prefixes from a claim
+
+The client's `client.id` must start with `<prefix>-`, and its topics with `<prefix>.`, where the prefix is the token's `kafka-prefix` claim. Everything else (groups, transactional IDs, metadata) is allowed.
+
+<!-- example: prefixes jmespath -->
+```json
+{
+  "kafka-prefix": "orders",
+  "kafka-policy": [
+    { "id": "client-id-prefix", "effect": "deny",
+      "rule": "!starts_with(kafka.client_id, join('', [token.\"kafka-prefix\", '-']))" },
+    { "id": "topic-prefix", "effect": "deny",
+      "rule": "kafka.resource_type == 'TOPIC' && !kafka.by_resource_type && !starts_with(kafka.topic_name, join('', [token.\"kafka-prefix\", '.']))" },
+    { "id": "everything-else", "rule": "`true`" }
+  ]
+}
+```
+
+<!-- example: prefixes cel -->
 ```json
 {
   "kafka-prefix": "orders",
@@ -82,27 +163,194 @@ The client's `client.id` must start with `<prefix>-`, and the topics it uses mus
 }
 ```
 
-With `kafka-prefix: orders`:
 - **Allowed:** client `orders-producer-1` writing to `orders.events`.
-- **Denied:** client `orders-producer-1` writing to `payments.events`, by `topic-prefix`.
-- **Denied:** client `payments-app` doing anything at all, by `client-id-prefix`.
+- **Denied:** the same client writing to `payments.events`, by `topic-prefix`.
+- **Denied:** clients `payments-app` and `ordersx-app` doing anything, by `client-id-prefix`.
+- **Denied:** a client that sends no `client.id`. The first rule fails to evaluate, and a deny rule that fails denies.
 
-How the rules behave:
-- They're deny rules, so they apply to every request whatever the allow rules say.
-- `!kafka.by_resource_type` lets through the idempotent producer's "may it WRITE any topic?" check, where `topic_name` is `null`. Each write is still checked against its own topic.
-- If a client sends no `client.id` (`null`), the first rule fails to evaluate. A deny rule that fails denies, so the client is denied.
-- Deny rules are checked first, so `everything-else` only allows what both deny rules let through.
+The rules are deny rules, so they apply to every request whatever the allow rules say. Deny rules are checked first, so `everything-else` only allows what both let through.
 
-The same rules in JMESPath:
+### 4. A team's topics and groups, by regex
 
+The token's `team` claim names the team. Its topics are `team-<team>.<name>`, with `<name>` in lowercase letters, digits and dashes, and its groups start with `team-<team>-`.
+
+<!-- example: team jmespath -->
 ```json
-{ "id": "client-id-prefix", "effect": "deny",
-  "rule": "!starts_with(kafka.client_id, join('', [token.\"kafka-prefix\", '-']))" },
-{ "id": "topic-prefix", "effect": "deny",
-  "rule": "kafka.resource_type == 'TOPIC' && !kafka.by_resource_type && !starts_with(kafka.topic_name, join('', [token.\"kafka-prefix\", '.']))" }
+{
+  "team": "blue",
+  "kafka-policy": [
+    { "id": "team-topics",
+      "rule": "kafka.resource_type == 'TOPIC' && matches(kafka.topic_name, join('', ['^team-', token.team, '[.][a-z0-9-]+$']))" },
+    { "id": "team-groups",
+      "rule": "kafka.resource_type == 'GROUP' && starts_with(kafka.resource_name, join('', ['team-', token.team, '-']))" }
+  ]
+}
 ```
 
-To restrict consumer groups the same way, add a deny rule on `kafka.resource_type == 'GROUP'` and `kafka.resource_name`.
+<!-- example: team cel -->
+```json
+{
+  "team": "blue",
+  "kafka-policy": [
+    { "id": "team-topics", "engine": "cel",
+      "rule": "kafka.resource_type == 'TOPIC' && kafka.topic_name.matches('^team-' + token.team + '[.][a-z0-9-]+$')" },
+    { "id": "team-groups", "engine": "cel",
+      "rule": "kafka.resource_type == 'GROUP' && kafka.resource_name.startsWith('team-' + token.team + '-')" }
+  ]
+}
+```
+
+- **Allowed:** `team-blue.events`, `team-blue.clicks-v2` and the group `team-blue-app`.
+- **Denied:** `team-red.events`, `team-blue.Events` (uppercase), `team-blue` (no name) and the group `team-red-app`.
+
+`[.]` matches a literal dot without needing a backslash, which would have to be escaped in the JSON.
+
+### 5. Writes need an OAuth scope
+
+Reads of `orders.*` topics are allowed, but writes need the `strmproc-kafka/write` scope in the token's space-separated `scope` claim. Everything that isn't a topic is allowed.
+
+<!-- example: scope jmespath -->
+```json
+{
+  "scope": "strmproc-kafka/broker strmproc-kafka/write",
+  "kafka-policy": [
+    { "id": "write-needs-scope", "effect": "deny",
+      "rule": "kafka.operation == 'WRITE' && !matches(token.scope, '(^| )strmproc-kafka/write( |$)')" },
+    { "id": "orders-topics",
+      "rule": "kafka.resource_type != 'TOPIC' || starts_with(kafka.topic_name, 'orders.')" }
+  ]
+}
+```
+
+<!-- example: scope cel -->
+```json
+{
+  "scope": "strmproc-kafka/broker strmproc-kafka/write",
+  "kafka-policy": [
+    { "id": "write-needs-scope", "effect": "deny", "engine": "cel",
+      "rule": "kafka.operation == 'WRITE' && !token.scope.matches('(^| )strmproc-kafka/write( |$)')" },
+    { "id": "orders-topics", "engine": "cel",
+      "rule": "kafka.resource_type != 'TOPIC' || kafka.topic_name.startsWith('orders.')" }
+  ]
+}
+```
+
+- **With the scope:** writing to and reading `orders.events` is allowed, and `payments.events` is denied.
+- **Without the scope:** reading `orders.events` is allowed, and writing is denied by `write-needs-scope`.
+- **No `scope` claim at all:** writes are denied, because the deny rule fails to evaluate.
+
+The regex matches the whole scope, so `strmproc-kafka/write-all` doesn't count.
+
+### 6. Writes only from the private network
+
+Writes must come through the `PRIVATE` listener from a `10.` address. Everything else is allowed.
+
+<!-- example: network jmespath -->
+```json
+{
+  "sub": "orders-service",
+  "kafka-policy": [
+    { "id": "write-from-private", "effect": "deny",
+      "rule": "kafka.operation == 'WRITE' && !(kafka.listener == 'PRIVATE' && starts_with(kafka.client_address, '10.'))" },
+    { "id": "everything-else", "rule": "`true`" }
+  ]
+}
+```
+
+<!-- example: network cel -->
+```json
+{
+  "sub": "orders-service",
+  "kafka-policy": [
+    { "id": "write-from-private", "effect": "deny", "engine": "cel",
+      "rule": "kafka.operation == 'WRITE' && !(kafka.listener == 'PRIVATE' && kafka.client_address.startsWith('10.'))" },
+    { "id": "everything-else", "rule": "`true`" }
+  ]
+}
+```
+
+- **Allowed:** writes on `PRIVATE` from `10.1.2.3`, and reads from anywhere.
+- **Denied:** writes on `PUBLIC`, even from `10.1.2.3`, and writes on `PRIVATE` from `192.168.1.5`.
+
+`client_address` is the address the broker sees. Behind a proxy or load balancer, that's the proxy's address.
+
+### 7. Transactional producer
+
+A consume-transform-produce app writes `orders.*` topics in transactions, with transactional IDs `orders-tx-*`. It commits its offsets in the transaction with its group, `orders-processor`.
+
+<!-- example: transactional jmespath -->
+```json
+{
+  "sub": "orders-service",
+  "kafka-policy": [
+    { "id": "topics",
+      "rule": "kafka.resource_type == 'TOPIC' && contains(['WRITE', 'DESCRIBE'], kafka.operation) && starts_with(kafka.topic_name, 'orders.')" },
+    { "id": "transactional-ids",
+      "rule": "kafka.resource_type == 'TRANSACTIONAL_ID' && contains(['WRITE', 'DESCRIBE'], kafka.operation) && starts_with(kafka.resource_name, 'orders-tx-')" },
+    { "id": "group",
+      "rule": "kafka.resource_type == 'GROUP' && kafka.resource_name == 'orders-processor' && contains(['READ', 'DESCRIBE'], kafka.operation)" }
+  ]
+}
+```
+
+<!-- example: transactional cel -->
+```json
+{
+  "sub": "orders-service",
+  "kafka-policy": [
+    { "id": "topics", "engine": "cel",
+      "rule": "kafka.resource_type == 'TOPIC' && kafka.operation in ['WRITE', 'DESCRIBE'] && kafka.topic_name.startsWith('orders.')" },
+    { "id": "transactional-ids", "engine": "cel",
+      "rule": "kafka.resource_type == 'TRANSACTIONAL_ID' && kafka.operation in ['WRITE', 'DESCRIBE'] && kafka.resource_name.startsWith('orders-tx-')" },
+    { "id": "group", "engine": "cel",
+      "rule": "kafka.resource_type == 'GROUP' && kafka.resource_name == 'orders-processor' && kafka.operation in ['READ', 'DESCRIBE']" }
+  ]
+}
+```
+
+- **Allowed:** transactional ID `orders-tx-1`, writing `orders.events` and the group `orders-processor`.
+- **Denied:** transactional ID `payments-tx-1`, and reading `orders.events`. To also consume, add `READ` to the topics.
+
+### 8. Layered: a prefix with exceptions
+
+All `orders.*` topics and `orders-*` groups, except that internal topics (`_...`) are denied, and `orders.audit` is read-only.
+
+<!-- example: layered jmespath -->
+```json
+{
+  "sub": "orders-service",
+  "kafka-policy": [
+    { "id": "no-internal", "effect": "deny",
+      "rule": "kafka.resource_type == 'TOPIC' && !kafka.by_resource_type && starts_with(kafka.topic_name, '_')" },
+    { "id": "audit-read-only", "effect": "deny",
+      "rule": "kafka.resource_type == 'TOPIC' && !kafka.by_resource_type && kafka.topic_name == 'orders.audit' && !contains(['READ', 'DESCRIBE'], kafka.operation)" },
+    { "id": "orders-topics",
+      "rule": "kafka.resource_type == 'TOPIC' && starts_with(kafka.topic_name, 'orders.')" },
+    { "id": "orders-groups",
+      "rule": "kafka.resource_type == 'GROUP' && starts_with(kafka.resource_name, 'orders-')" }
+  ]
+}
+```
+
+<!-- example: layered cel -->
+```json
+{
+  "sub": "orders-service",
+  "kafka-policy": [
+    { "id": "no-internal", "effect": "deny", "engine": "cel",
+      "rule": "kafka.resource_type == 'TOPIC' && !kafka.by_resource_type && kafka.topic_name.startsWith('_')" },
+    { "id": "audit-read-only", "effect": "deny", "engine": "cel",
+      "rule": "kafka.resource_type == 'TOPIC' && !kafka.by_resource_type && kafka.topic_name == 'orders.audit' && !(kafka.operation in ['READ', 'DESCRIBE'])" },
+    { "id": "orders-topics", "engine": "cel",
+      "rule": "kafka.resource_type == 'TOPIC' && kafka.topic_name.startsWith('orders.')" },
+    { "id": "orders-groups", "engine": "cel",
+      "rule": "kafka.resource_type == 'GROUP' && kafka.resource_name.startsWith('orders-')" }
+  ]
+}
+```
+
+- **Allowed:** writing `orders.events`, reading `orders.audit` and the group `orders-app`.
+- **Denied:** writing `orders.audit` (by `audit-read-only`), reading `__consumer_offsets` (by `no-internal`), and the group `payments-app`.
 
 ## How it works
 

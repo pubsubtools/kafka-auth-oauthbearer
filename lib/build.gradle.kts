@@ -56,6 +56,15 @@ testing {
 	suites {
 		val test by getting(JvmTestSuite::class) {
 			useJUnitJupiter("5.11.4")
+
+			targets.all {
+				testTask.configure {
+					// ReadmeExamplesTest checks the README's examples
+					val readme = rootProject.file("README.md")
+					inputs.file(readme).withPathSensitivity(PathSensitivity.NONE)
+					systemProperty("readme", readme.absolutePath)
+				}
+			}
 		}
 
 		// Runs apache/kafka:<kafkaVersion> in Docker with this jar in libs/: ./gradlew integrationTest -PkafkaVersion=4.4.0
