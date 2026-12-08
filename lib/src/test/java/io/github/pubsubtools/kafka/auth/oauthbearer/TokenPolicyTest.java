@@ -233,4 +233,27 @@ class TokenPolicyTest {
 		assertFalse(policy("[{\"effect\":\"deny\",\"rule\":\"`true`\"}]").hasAllowRules());
 		assertFalse(policy("[{\"rule\":\"`true`\"},{\"engine\":\"nope\",\"rule\":\"x\"}]").hasAllowRules());
 	}
+
+	@Test
+	void tokenIdIsTheJtiOrAHash() {
+		assertEquals("abc-123", TokenPolicy.parse(jwt("{\"sub\":\"alice\",\"jti\":\"abc-123\"}"), Long.MAX_VALUE).tokenId());
+
+		String jwt = jwt("{\"sub\":\"alice\"}");
+		String id = TokenPolicy.parse(jwt, Long.MAX_VALUE).tokenId();
+		assertTrue(id.matches("sha256:[0-9a-f]{12}"), id);
+		assertEquals(id, TokenPolicy.parse(jwt, Long.MAX_VALUE).tokenId(), "the same token, the same id");
+		assertFalse(id.equals(TokenPolicy.parse(jwt("{\"sub\":\"bob\"}"), Long.MAX_VALUE).tokenId()));
+	}
+
+	@Test
+	void eachSourceIsNewOnce() {
+		TokenPolicy policy = policy("[]");
+		assertTrue(policy.newSource("10.0.0.1|app-a|PUBLIC"));
+		assertFalse(policy.newSource("10.0.0.1|app-a|PUBLIC"));
+		assertTrue(policy.newSource("10.0.0.2|app-a|PUBLIC"));
+		for (int i = 0; i < TokenPolicy.MAX_SOURCES; i++) {
+			policy.newSource("10.1.0." + i);
+		}
+		assertFalse(policy.newSource("10.2.0.1"), "bounded");
+	}
 }

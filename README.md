@@ -100,9 +100,9 @@ An invalid policy denies everything regardless of these.
 Logging, all under `io.github.pubsubtools.kafka.auth.oauthbearer`:
 - INFO:
   - Denied actions.
-  - Each new token: its principal, expiry and policy, showing rule IDs only, never claims.
+  - Each token, once per source it's used from, and once per broker: `Token <id> of <principal> used from host = <ip>, client_id = <id>, listener = <name>; expires <time>: <policy>`. The token ID is its `jti` claim, or the start of its SHA-256, so one token is easy to follow across sources and brokers. The policy shows rule IDs only, never claims. Up to 256 sources are logged per token. Kafka gives the broker no per-instance client ID, so set a distinct `client.id` per instance to tell instances behind the same address apart.
   - Each sweep of expired tokens from the cache.
-- DEBUG: allowed actions of tokens that have a policy, and failing allow rules. Allowed actions of tokens without a policy aren't logged.
+- DEBUG: each new token as it's cached, allowed actions of tokens that have a policy, and failing allow rules. Allowed actions of tokens without a policy aren't logged.
 - WARN: invalid policies and failing deny rules.
 
 The token cache is one per broker, shared by all connections, keyed by token (not principal: apps sharing a principal have their own tokens), and has no size limit. Entries are removed when their token expires, swept at most once a minute. Each token's decisions are memoized per distinct request, up to 4096; beyond that they're evaluated without being memoized.

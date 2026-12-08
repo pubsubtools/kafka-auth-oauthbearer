@@ -1,5 +1,6 @@
 package io.github.pubsubtools.kafka.auth.oauthbearer;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -46,6 +47,7 @@ public class OAuthBearerClaimsAuthorizer extends StandardAuthorizer {
 
 	@Override
 	public List<AuthorizationResult> authorize(AuthorizableRequestContext context, List<Action> actions) {
+		logNewSource(context);
 		TokenPolicy policy = policyOf(context);
 		if (null == policy) {
 			AuthorizationResult result = missingResult(context);
@@ -79,6 +81,7 @@ public class OAuthBearerClaimsAuthorizer extends StandardAuthorizer {
 	 */
 	@Override
 	public AuthorizationResult authorizeByResourceType(AuthorizableRequestContext context, AclOperation op, ResourceType resourceType) {
+		logNewSource(context);
 		TokenPolicy policy = policyOf(context);
 		if (null == policy) {
 			AuthorizationResult result = missingResult(context);
@@ -129,6 +132,22 @@ public class OAuthBearerClaimsAuthorizer extends StandardAuthorizer {
 
 	private TokenPolicy.Decision missingDecision() {
 		return new TokenPolicy.Decision(Missing.ALLOW == missing, null, "no kafka-policy claim, " + MISSING_CONFIG + "=" + missing.name().toLowerCase(java.util.Locale.ROOT));
+	}
+
+	/**
+	 * Logs each token once per source (client address, client id, listener) at INFO, with its id, so one token used from
+	 * several places can be told apart, and followed across brokers.
+	 */
+	private static void logNewSource(AuthorizableRequestContext context) {
+		if (!(context.principal() instanceof OAuthBearerClaimsPrincipal principal) || !audit.isInfoEnabled()) {
+			return;
+		}
+		String address = null == context.clientAddress() ? null : context.clientAddress().getHostAddress();
+		TokenPolicy policy = principal.policy();
+		if (policy.newSource(address + "|" + context.clientId() + "|" + context.listenerName())) {
+			audit.info("Token {} of {} used from host = {}, client_id = {}, listener = {}; expires {}: {}", policy.tokenId(),
+				principal, address, context.clientId(), context.listenerName(), Instant.ofEpochMilli(policy.expiresAtMs()), policy);
+		}
 	}
 
 	private static TokenPolicy policyOf(AuthorizableRequestContext context) {

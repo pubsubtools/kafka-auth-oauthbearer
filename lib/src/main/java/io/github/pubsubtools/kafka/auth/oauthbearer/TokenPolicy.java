@@ -4,7 +4,11 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
@@ -37,6 +41,7 @@ public final class TokenPolicy {
 
 	private static final Logger log = LoggerFactory.getLogger(TokenPolicy.class);
 	static final int MAX_MEMOIZED = 4096;
+	static final int MAX_SOURCES = 256;
 
 	private static final Map<String, Supplier<RuleEngine>> ENGINES = Map.of(
 		JmesPathRuleEngine.NAME, Engines::jmesPath,
@@ -120,6 +125,8 @@ public final class TokenPolicy {
 	private final Effect noMatch;
 	private final long expiresAtMs;
 	private final Map<Map<String, Object>, Decision> decisions = new ConcurrentHashMap<>();
+	private final Set<String> sources = ConcurrentHashMap.newKeySet();
+	private String tokenId = "?";
 
 	private TokenPolicy(boolean present, String invalid, List<Rule> denyRules, List<Rule> allowRules, TokenClaims claims, Effect noMatch, long expiresAtMs) {
 		this.present = present;
@@ -143,6 +150,19 @@ public final class TokenPolicy {
 
 	public long expiresAtMs() {
 		return expiresAtMs;
+	}
+
+	/** The token's jti claim, or the start of its SHA-256: identifies it in logs without exposing it. */
+	public String tokenId() {
+		return tokenId;
+	}
+
+	/**
+	 * Records where the token is used from, e.g. the client's address and client id.
+	 * @return true the first time this source is seen, up to {@value #MAX_SOURCES} sources
+	 */
+	boolean newSource(String source) {
+		return sources.size() < MAX_SOURCES && sources.add(source);
 	}
 
 	/**
@@ -201,6 +221,22 @@ public final class TokenPolicy {
 	}
 
 	public static TokenPolicy parse(String jwt, long expiresAtMs, Defaults defaults) {
+		TokenPolicy policy = parseClaims(jwt, expiresAtMs, defaults);
+		JsonNode jti = policy.claims.json().path("jti");
+		policy.tokenId = jti.isTextual() ? jti.textValue() : sha256Prefix(jwt);
+		return policy;
+	}
+
+	private static String sha256Prefix(String jwt) {
+		try {
+			byte[] hash = MessageDigest.getInstance("SHA-256").digest(jwt.getBytes(StandardCharsets.US_ASCII));
+			return "sha256:" + HexFormat.of().formatHex(hash, 0, 6);
+		} catch (Exception e) {
+			return "?";
+		}
+	}
+
+	private static TokenPolicy parseClaims(String jwt, long expiresAtMs, Defaults defaults) {
 		JsonNode payload;
 		try {
 			String[] parts = jwt.split("\\.");

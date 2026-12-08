@@ -52,7 +52,7 @@ final class TokenPolicyCache {
 		}
 		return byToken.computeIfAbsent(token.value(), jwt -> {
 			TokenPolicy policy = TokenPolicy.parse(jwt, token.lifetimeMs(), defaults);
-			log.info("New token for {}, expires {}: {}", token.principalName(), Instant.ofEpochMilli(token.lifetimeMs()), policy);
+			log.debug("New token {} for {}, expires {}: {}", policy.tokenId(), token.principalName(), Instant.ofEpochMilli(token.lifetimeMs()), policy);
 			return policy;
 		});
 	}
