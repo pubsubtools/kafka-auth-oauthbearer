@@ -66,6 +66,45 @@ Tokens without a `kafka-policy` claim are decided as `oauthbearer.policy.missing
 
 Both engines' regex functions find the pattern anywhere in the string; anchor it with `^...$` for a full match.
 
+### Example: client_id and topic name prefixes
+
+The client's `client.id` must start with `<prefix>-`, and the topics it uses must start with `<prefix>.`, where the prefix comes from the token's `kafka-prefix` claim. Everything else (groups, transactional IDs, metadata) is allowed:
+
+```json
+{
+  "kafka-prefix": "orders",
+  "kafka-policy": [
+    { "id": "client-id-prefix", "effect": "deny", "engine": "cel",
+      "rule": "!kafka.client_id.startsWith(token['kafka-prefix'] + '-')" },
+    { "id": "topic-prefix", "effect": "deny", "engine": "cel",
+      "rule": "kafka.resource_type == 'TOPIC' && !kafka.by_resource_type && !kafka.topic_name.startsWith(token['kafka-prefix'] + '.')" },
+    { "id": "everything-else", "rule": "`true`" }
+  ]
+}
+```
+
+With `kafka-prefix: orders`:
+- **Allowed:** client `orders-producer-1` writing to `orders.events`.
+- **Denied:** client `orders-producer-1` writing to `payments.events`, by `topic-prefix`.
+- **Denied:** client `payments-app` doing anything at all, by `client-id-prefix`.
+
+How the rules behave:
+- They're deny rules, so they apply to every request whatever the allow rules say.
+- `!kafka.by_resource_type` lets through the idempotent producer's "may it WRITE any topic?" check, where `topic_name` is `null`. Each write is still checked against its own topic.
+- If a client sends no `client.id` (`null`), the first rule fails to evaluate. A deny rule that fails denies, so the client is denied.
+- Deny rules are checked first, so `everything-else` only allows what both deny rules let through.
+
+The same rules in JMESPath:
+
+```json
+{ "id": "client-id-prefix", "effect": "deny",
+  "rule": "!starts_with(kafka.client_id, join('', [token.\"kafka-prefix\", '-']))" },
+{ "id": "topic-prefix", "effect": "deny",
+  "rule": "kafka.resource_type == 'TOPIC' && !kafka.by_resource_type && !starts_with(kafka.topic_name, join('', [token.\"kafka-prefix\", '.']))" }
+```
+
+To restrict consumer groups the same way, add a deny rule on `kafka.resource_type == 'GROUP'` and `kafka.resource_name`.
+
 ## How it works
 
 - `OAuthBearerClaimsPrincipalBuilder` (`principal.builder.class`) puts the token's compiled policy on the principal of OAUTHBEARER sessions.
