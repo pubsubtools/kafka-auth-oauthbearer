@@ -27,12 +27,12 @@ public class OAuthBearerClaimsPrincipalBuilder implements KafkaPrincipalBuilder,
 	private static final String MECHANISM = "OAUTHBEARER";
 	private static final String SSL_PRINCIPAL_MAPPING_RULES_CONFIG = "ssl.principal.mapping.rules";
 
-	private TokenPolicyCache cache = new TokenPolicyCache(System::currentTimeMillis, TokenPolicy.Defaults.DEFAULT);
+	private TokenPolicyCache cache = TokenPolicyCache.shared(TokenPolicy.Defaults.DEFAULT);
 	private DefaultKafkaPrincipalBuilder defaultBuilder = new DefaultKafkaPrincipalBuilder(null, null);
 
 	@Override
 	public void configure(Map<String, ?> configs) {
-		cache = new TokenPolicyCache(System::currentTimeMillis, TokenPolicy.Defaults.from(configs));
+		cache = TokenPolicyCache.shared(TokenPolicy.Defaults.from(configs));
 		Object sslRules = configs.get(SSL_PRINCIPAL_MAPPING_RULES_CONFIG);
 		defaultBuilder = new DefaultKafkaPrincipalBuilder(null, SslPrincipalMapper.fromRules(null == sslRules ? "DEFAULT" : sslRules.toString()));
 	}
@@ -57,9 +57,5 @@ public class OAuthBearerClaimsPrincipalBuilder implements KafkaPrincipalBuilder,
 	@Override
 	public KafkaPrincipal deserialize(byte[] bytes) throws SerializationException {
 		return defaultBuilder.deserialize(bytes);
-	}
-
-	int cachedTokens() {
-		return cache.size();
 	}
 }

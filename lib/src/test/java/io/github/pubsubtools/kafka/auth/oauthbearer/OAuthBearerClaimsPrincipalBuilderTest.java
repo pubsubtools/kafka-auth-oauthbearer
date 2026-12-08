@@ -64,7 +64,17 @@ class OAuthBearerClaimsPrincipalBuilderTest {
 
 		assertEquals(first, second, "re-authentication requires the same principal");
 		assertSame(first.policy(), second.policy());
-		assertEquals(1, builder.cachedTokens());
+	}
+
+	@Test
+	void connectionsShareTheCache() {
+		// The broker creates a builder per SASL authentication: each connection and re-authentication
+		OAuthBearerToken token = token("carol", POLICY, Long.MAX_VALUE);
+
+		TokenPolicy first = ((OAuthBearerClaimsPrincipal) builder().build(sasl("OAUTHBEARER", "carol", token))).policy();
+		TokenPolicy second = ((OAuthBearerClaimsPrincipal) builder().build(sasl("OAUTHBEARER", "carol", token))).policy();
+
+		assertSame(first, second);
 	}
 
 	@Test
