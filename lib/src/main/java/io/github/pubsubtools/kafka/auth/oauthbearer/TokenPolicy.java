@@ -24,7 +24,7 @@ import org.slf4j.LoggerFactory;
  * <pre>
  * "kafka-policy": [
  *   {"id": "no-internal", "effect": "deny",  "engine": "cel",      "rule": "kafka.topic_name.startsWith('_')"},
- *   {"id": "own-topics",  "effect": "allow", "engine": "jmespath", "rule": "contains(token.\"kafka-allowed-topics\", kafka.topic_name)"}
+ *   {"id": "own-topics",  "effect": "allow", "engine": "jmespath", "rule": "contains(['orders', 'payments'], kafka.topic_name)"}
  * ]
  * </pre>
  *

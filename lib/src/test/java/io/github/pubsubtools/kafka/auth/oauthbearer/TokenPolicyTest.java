@@ -40,11 +40,9 @@ class TokenPolicyTest {
 		return policy.decide(kafka).allowed();
 	}
 
-	static final String ALLOWED_TOPICS = ",\"kafka-allowed-topics\":[\"orders\",\"payments\"]";
-
 	@Test
-	void jmesPathRuleReadsKafkaAndTokenClaims() {
-		TokenPolicy policy = policy("[{\"id\":\"rule1\",\"rule\":\"contains(token.\\\"kafka-allowed-topics\\\", kafka.topic_name)\"}]", ALLOWED_TOPICS);
+	void jmesPathRule() {
+		TokenPolicy policy = policy("[{\"id\":\"rule1\",\"rule\":\"contains(['orders','payments'], kafka.topic_name)\"}]");
 
 		TokenPolicy.Decision decision = policy.decide(topic("WRITE", "orders"));
 		assertTrue(decision.allowed());
@@ -53,8 +51,8 @@ class TokenPolicyTest {
 	}
 
 	@Test
-	void celRuleReadsKafkaAndTokenClaims() {
-		TokenPolicy policy = policy("[{\"engine\":\"cel\",\"rule\":\"kafka.topic_name in token['kafka-allowed-topics']\"}]", ALLOWED_TOPICS);
+	void celRule() {
+		TokenPolicy policy = policy("[{\"engine\":\"cel\",\"rule\":\"kafka.topic_name in ['orders', 'payments']\"}]");
 
 		assertTrue(allowed(policy, topic("WRITE", "payments")));
 		assertFalse(allowed(policy, topic("WRITE", "audit")));

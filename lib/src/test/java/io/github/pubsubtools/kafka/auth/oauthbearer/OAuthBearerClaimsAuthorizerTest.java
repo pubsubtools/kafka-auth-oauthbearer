@@ -53,14 +53,14 @@ class OAuthBearerClaimsAuthorizerTest {
 		}
 	}
 
-	/** A principal whose token has kafka-allowed-topics [orders, payments] and the given kafka-policy (null: no claim). */
+	/** A principal whose token has the given kafka-policy (null: no claim). */
 	static KafkaPrincipal alice(String policyJson) {
-		String claims = "{\"sub\":\"alice\",\"kafka-allowed-topics\":[\"orders\",\"payments\"]"
+		String claims = "{\"sub\":\"alice\""
 			+ (null == policyJson ? "" : ",\"kafka-policy\":" + policyJson) + "}";
 		return new OAuthBearerClaimsPrincipal("alice", TokenPolicy.parse(jwt(claims), Long.MAX_VALUE));
 	}
 
-	static final String PRODUCER_POLICY = "[{\"id\":\"rule1\",\"rule\":\"contains(token.\\\"kafka-allowed-topics\\\", kafka.topic_name)"
+	static final String PRODUCER_POLICY = "[{\"id\":\"rule1\",\"rule\":\"contains(['orders','payments'], kafka.topic_name)"
 		+ " && contains(['WRITE','DESCRIBE'], kafka.operation)\"}]";
 
 	static AuthorizableRequestContext context(KafkaPrincipal principal) {

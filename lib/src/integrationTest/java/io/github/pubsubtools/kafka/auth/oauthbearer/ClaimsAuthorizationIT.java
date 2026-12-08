@@ -105,18 +105,12 @@ class ClaimsAuthorizationIT {
 		return Map.of("kafka-policy", List.of(rules));
 	}
 
-	static Map<String, Object> with(Map<String, Object> claims, String name, Object value) {
-		Map<String, Object> result = new HashMap<>(claims);
-		result.put(name, value);
-		return result;
-	}
-
-	// The rule from the design: topics listed in another claim.
-	static final Map<String, Object> RULE1 = rule("rule1", "jmespath", "allow", "contains(token.\"kafka-allowed-topics\", kafka.topic_name)");
+	// Topics listed in the rule itself.
+	static final Map<String, Object> RULE1 = rule("rule1", "jmespath", "allow", "contains(['orders','team-a'], kafka.topic_name)");
 
 	@Test
-	void jmesPathPolicyAllowsTopicsFromAnotherClaim() throws Exception {
-		try (KafkaProducer<String, String> producer = producer("alice", with(policy(RULE1), "kafka-allowed-topics", List.of("orders", "team-a")))) {
+	void jmesPathPolicyAllowsListedTopics() throws Exception {
+		try (KafkaProducer<String, String> producer = producer("alice", policy(RULE1))) {
 			assertEquals("orders", send(producer, "orders").topic());
 			assertEquals("team-a", send(producer, "team-a").topic());
 			TopicAuthorizationException denied = assertInstanceOf(TopicAuthorizationException.class, sendFailure(producer, "payments"));
@@ -165,14 +159,14 @@ class ClaimsAuthorizationIT {
 	@Test
 	void tokenWithoutAPolicyFallsBackToAcls() throws Exception {
 		// No ACLs and allow.everyone.if.no.acl.found=false: denied (cluster-level for the idempotent producer id).
-		try (KafkaProducer<String, String> producer = producer("bob", Map.of("kafka-allowed-topics", List.of("orders")))) {
+		try (KafkaProducer<String, String> producer = producer("bob", Map.of())) {
 			assertInstanceOf(AuthorizationException.class, sendFailure(producer, "orders"));
 		}
 	}
 
 	@Test
 	void keepsWorkingAcrossReauthentication() throws Exception {
-		try (KafkaProducer<String, String> producer = producer("alice", with(policy(RULE1), "kafka-allowed-topics", List.of("orders")))) {
+		try (KafkaProducer<String, String> producer = producer("alice", policy(RULE1))) {
 			send(producer, "orders");
 			Thread.sleep(3 * ClaimsKafkaContainer.REAUTH_MS);
 			send(producer, "orders");

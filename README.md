@@ -8,12 +8,11 @@ The broker needs no policy configuration. One jar works with Kafka 3.x (KRaft, t
 ```json
 {
   "sub": "orders-service",
-  "kafka-allowed-topics": ["orders", "payments"],
   "kafka-policy": [
     { "id": "no-internal", "effect": "deny", "engine": "cel",
       "rule": "kafka.resource_type == 'TOPIC' && kafka.topic_name.startsWith('_')" },
-    { "id": "rule1",
-      "rule": "contains(token.\"kafka-allowed-topics\", kafka.topic_name)" }
+    { "id": "own-topics",
+      "rule": "contains(['orders', 'payments'], kafka.topic_name)" }
   ]
 }
 ```
@@ -61,8 +60,8 @@ Tokens without a `kafka-policy` claim are decided as `oauthbearer.policy.missing
 
 ### Engines
 
-- JMESPath ([io.burt/jmespath-java](https://github.com/burtcorp/jmespath-java)), plus `matches(string, regex)`. Quote keys with dashes: `token."kafka-allowed-topics"`.
-- CEL ([projectnessie/cel-java](https://github.com/projectnessie/cel-java)): `kafka` and `token` are maps, e.g. `kafka.topic_name in token['kafka-allowed-topics']`.
+- JMESPath ([io.burt/jmespath-java](https://github.com/burtcorp/jmespath-java)), plus `matches(string, regex)`. Quote keys with dashes: `token."kafka-prefix"`. A list literal: `['orders', 'payments']`.
+- CEL ([projectnessie/cel-java](https://github.com/projectnessie/cel-java)): `kafka` and `token` are maps, e.g. `kafka.topic_name in ['orders', 'payments']`, `token['kafka-prefix']`.
 
 Both engines' regex functions find the pattern anywhere in the string; anchor it with `^...$` for a full match.
 
